@@ -1,0 +1,158 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>InvoiceFlow · AP invoice decisions</title>
+  <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><rect width='32' height='32' rx='7' fill='%231f3a5f'/><path d='M9 8h11l4 4v12H9z' fill='white'/><path d='M12 17l3 3 6-6' stroke='%230ca30c' stroke-width='2.5' fill='none'/></svg>">
+  <link rel="stylesheet" href="/styles.css">
+</head>
+<body>
+  <header class="topbar">
+    <div class="brand">
+      <span class="logo">IF</span>
+      <div>
+        <div class="brand-name">InvoiceFlow</div>
+        <div class="brand-sub">Invoice PDF → reasoned AP decision</div>
+      </div>
+    </div>
+    <nav class="tabs" role="tablist">
+      <button class="tab active" data-tab="process">Process invoice</button>
+      <button class="tab" data-tab="dashboard">Dashboard</button>
+      <button class="tab" data-tab="review">Review queue <span id="reviewCount" class="count" hidden></span></button>
+      <button class="tab" data-tab="reference">Reference data</button>
+    </nav>
+    <div id="health" class="health"></div>
+  </header>
+
+  <main>
+    <!-- PROCESS -->
+    <section id="tab-process" class="tabpanel active">
+      <div class="process-grid">
+        <aside class="panel intake">
+          <h2>New run</h2>
+          <label id="drop" class="drop">
+            <input id="file" type="file" accept="application/pdf,.pdf" hidden>
+            <div class="drop-icon">⬆</div>
+            <div><strong>Drop an invoice PDF</strong> or click to choose</div>
+            <div class="muted small">Digital or scanned · up to 15 MB</div>
+          </label>
+          <div class="mode">
+            <span class="muted small">Extraction</span>
+            <label><input type="radio" name="mode" value="" checked> Auto (LLM)</label>
+            <label><input type="radio" name="mode" value="rules"> Rule-based only</label>
+          </div>
+
+          <h3>Test invoices</h3>
+          <p class="muted small">Run these in order for the demo. Each one exercises a different path.</p>
+          <div id="samples" class="samples"></div>
+        </aside>
+
+        <section class="panel run" id="runPanel">
+          <div id="runEmpty" class="empty">
+            <div class="empty-art">
+              <span>PDF</span><i>→</i><span>Extract</span><i>→</i><span>Check</span><i>→</i><span>Decide</span>
+            </div>
+            <p>Upload an invoice or pick a test invoice to watch it run.</p>
+            <p class="muted small" id="emptyNote">An LLM reads the document. Deterministic rules make the decision, so every outcome can be explained check by check.</p>
+          </div>
+          <div id="runView" hidden>
+            <div class="run-head">
+              <div>
+                <div class="run-file" id="runFile"></div>
+                <div class="muted small" id="runMeta"></div>
+              </div>
+              <div class="run-actions">
+                <span id="runTimer" class="timer"></span>
+                <button class="btn ghost" id="togglePdf">Show PDF</button>
+              </div>
+            </div>
+            <ol class="stepper" id="stepper"></ol>
+            <div id="decisionCard"></div>
+            <div class="run-body">
+              <div id="stages" class="stages"></div>
+              <div id="pdfPane" class="pdf-pane" hidden><iframe id="pdfFrame" title="Invoice PDF"></iframe></div>
+            </div>
+          </div>
+        </section>
+      </div>
+    </section>
+
+    <!-- DASHBOARD -->
+    <section id="tab-dashboard" class="tabpanel">
+      <div class="kpis" id="kpis"></div>
+      <div class="panel">
+        <div class="panel-head">
+          <h2>Decisions</h2>
+          <span class="muted small" id="mixCaption"></span>
+        </div>
+        <div id="mix"></div>
+      </div>
+      <div class="panel">
+        <div class="panel-head">
+          <h2>Run history</h2>
+          <div class="filters">
+            <input id="search" type="search" placeholder="Search vendor, invoice #, file…">
+            <div class="chips" id="decisionFilter">
+              <button class="chip on" data-d="">All</button>
+              <button class="chip" data-d="APPROVE">Approved</button>
+              <button class="chip" data-d="HOLD">Held</button>
+              <button class="chip" data-d="REJECT">Rejected</button>
+            </div>
+          </div>
+        </div>
+        <div class="table-wrap">
+          <table class="table" id="runsTable">
+            <thead><tr>
+              <th>When</th><th>Invoice</th><th>Vendor</th><th class="num">Amount</th>
+              <th>Decision</th><th>Routed to</th><th>Extraction</th><th class="num">Time</th>
+            </tr></thead>
+            <tbody></tbody>
+          </table>
+          <div id="runsEmpty" class="muted empty-row" hidden>No runs yet. Process an invoice to see it here.</div>
+        </div>
+      </div>
+    </section>
+
+    <!-- REVIEW -->
+    <section id="tab-review" class="tabpanel">
+      <div class="panel">
+        <div class="panel-head">
+          <h2>Human review queue</h2>
+          <label class="small">Reviewer <input id="reviewer" value="A. Reviewer" class="inline-input"></label>
+        </div>
+        <p class="muted small">Held invoices wait here. The reviewer's decision and note are recorded on the run and update the ledger, so later invoices see them.</p>
+        <div id="reviewList"></div>
+      </div>
+    </section>
+
+    <!-- REFERENCE -->
+    <section id="tab-reference" class="tabpanel">
+      <div class="ref-grid">
+        <div class="panel">
+          <div class="panel-head"><h2>Purchase orders</h2><span class="muted small">Invoiced vs PO value (approved, paid and on-hold invoices)</span></div>
+          <div id="poList"></div>
+        </div>
+        <div class="panel">
+          <div class="panel-head"><h2>Vendor master</h2></div>
+          <div id="vendorList"></div>
+          <div class="panel-head" style="margin-top:20px"><h2>Approval policy</h2></div>
+          <div id="policy"></div>
+          <div class="panel-head" style="margin-top:20px">
+            <h2>Demo data</h2>
+          </div>
+          <p class="muted small">Clears all runs and restores the starting vendor master, POs and ledger.</p>
+          <button class="btn danger" id="resetBtn">Reset demo data</button>
+        </div>
+      </div>
+      <div class="panel">
+        <div class="panel-head"><h2>Invoice ledger</h2><span class="muted small">What duplicate detection and PO balances are checked against</span></div>
+        <div class="table-wrap"><table class="table" id="ledgerTable"></table></div>
+      </div>
+    </section>
+  </main>
+
+  <div id="toast" class="toast" hidden></div>
+  <script src="/app.js"></script>
+</body>
+</html>

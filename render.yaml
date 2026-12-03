@@ -1,0 +1,15 @@
+services:
+  - type: web
+    name: invoiceflow
+    runtime: python
+    plan: free
+    buildCommand: pip install -r requirements.txt
+    startCommand: uvicorn app.main:app --host 0.0.0.0 --port $PORT
+    healthCheckPath: /api/health
+    envVars:
+      - key: PYTHON_VERSION
+        value: 3.12.8
+      - key: STAGE_DELAY
+        value: "0.6"
+# Optional: add ANTHROPIC_API_KEY in the Render dashboard (Environment tab)
+# to switch extraction from the rule-based parser to the LLM.
